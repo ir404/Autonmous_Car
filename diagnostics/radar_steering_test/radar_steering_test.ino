@@ -32,9 +32,10 @@ const float STALL_MARGIN_CM      = 3.0;     // Max difference between scans to c
 const int REVERSE_DURATION_MS    = 500;     // Reverse pulse duration in ms (tune on floor)
 const int MAX_REVERSE_ATTEMPTS   = 3;       // Safety cap to prevent endless reversing
 
-// Ultrasonic range constants
+// Ultrasonic range and timing constants
 const float MAX_SENSOR_RANGE     = 200.0;   // Maximum reliable echo distance in cm
 const float TIMEOUT_DISTANCE     = 150.0;   // Fallback value when no echo returns
+const unsigned long PING_INTERVAL_MS = 60;  // Minimum ms between pings to avoid ghost echoes
 
 // Servo limits and sweep configuration (±30 deg around 90 deg centre)
 const int SERVO_CENTRE           = 90;      // Neutral centre position for both servos
@@ -50,6 +51,7 @@ float distances[NUM_SWEEP_STEPS];           // Current scan readings
 float prevDistances[NUM_SWEEP_STEPS];       // Previous scan readings for stall comparison
 bool hasPrevScan = false;                   // Tracks whether prevDistances holds valid data
 bool isTrapped = false;                     // Latches when max reverse attempts are exhausted
+unsigned long lastPingTime = 0;             // Timestamp (ms) of last forward ultrasonic trigger
 
 // Halt drive motors
 void turnOffMotor() {
@@ -236,9 +238,17 @@ void setup() {
 
     turnOffMotor();
     delay(1000);
+    lastPingTime = millis() - PING_INTERVAL_MS;  // Allow an immediate initial ping
 }
 
 void loop() {
+    // Non-blocking 60 ms cooldown between forward pings to prevent residual ghost echoes
+    unsigned long now = millis();
+    if (now - lastPingTime < PING_INTERVAL_MS) {
+        return;
+    }
+    lastPingTime = now;
+
     // Continuously scan straight ahead
     float frontDistance = getDistanceCM();
 
@@ -272,6 +282,4 @@ void loop() {
         steeringServo.write(SERVO_CENTRE);
         goFwd();
     }
-
-    delay(50);
 }

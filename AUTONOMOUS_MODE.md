@@ -60,6 +60,7 @@ When switching into autonomous mode (`!wasAutoMode`), `runAutonomousMode()` cent
 ### Step 2: Forward Cruise & Straight-Ahead Polling
 While the path ahead is clear (`frontDistance > 20.0 cm`):
 - The sweep servo remains locked at `90°` (dead ahead).
+- Forward ultrasonic pings are scheduled non-blockingly with `millis()` at a `PING_INTERVAL_MS` (`60 ms`) minimum cooldown so residual 40 kHz echoes dissipate between triggers while `Blynk.run()` continues polling every `5 ms`.
 - The vehicle drives forward at a reduced, controlled PWM duty cycle (`AUTO_MOTOR_SPEED = 140`) to ensure sufficient reaction distance before braking.
 - Whenever unobstructed forward travel occurs, `hasPrevScan` is reset to `false` so stale obstacle data from earlier encounters is discarded.
 
@@ -98,6 +99,7 @@ All behavioural thresholds are defined as constants at the top of `main_controll
 | Constant | Default Value | Purpose |
 | :--- | :--- | :--- |
 | `AUTO_MOTOR_SPEED` | `140` (PWM) | Autonomous drive speed (`0–255`); lower gives more braking margin |
+| `PING_INTERVAL_MS` | `60 ms` | Minimum non-blocking cooldown between forward ultrasonic pings |
 | `MIN_SAFE_DISTANCE` | `20.0 cm` | Distance at which forward motion stops to initiate a scan |
 | `CRITICAL_DISTANCE` | `10.0 cm` | Minimum required clearance in the best direction to avoid reversing |
 | `MIN_CORNER_CLEARANCE` | `6.0 cm` | Minimum allowable proximity on any single angle before forcing reverse |

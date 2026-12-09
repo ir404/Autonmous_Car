@@ -46,9 +46,10 @@ const int REVERSE_DURATION_MS    = 750;     // Reverse pulse duration in ms
 const int TURN_PULSE_MS          = 350;     // Forward turn pulse duration after scanning in ms
 const int MAX_REVERSE_ATTEMPTS   = 3;       // Safety cap to prevent endless reversing
 
-// Ultrasonic range constants
+// Ultrasonic range and timing constants
 const float MAX_SENSOR_RANGE     = 200.0;   // Maximum reliable echo distance in cm
 const float TIMEOUT_DISTANCE     = 150.0;   // Fallback value when no echo returns
+const unsigned long PING_INTERVAL_MS = 60;  // Minimum ms between pings to avoid ghost echoes
 
 // Autonomous sweep configuration (±30 deg around 90 deg centre)
 const int AUTO_STEER_LEFT        = 60;      // Max left steering angle in auto mode
@@ -59,8 +60,8 @@ const int SWEEP_STEP             = 10;      // Degrees between readings (60, 70,
 const int NUM_SWEEP_STEPS        = ((SWEEP_MAX_ANGLE - SWEEP_MIN_ANGLE) / SWEEP_STEP) + 1;
 
 // Wi-Fi Credentials (e.g. mobile hotspot)
-char ssid[] = "IR - Pixel 8";       // hotspot name
-char pass[] = "abc123def456";       // hotspot password
+char ssid[] = "";       // hotspot name
+char pass[] = "";       // hotspot password
 
 // Blynk datastreams (DS)
 int carOn_DS    = 0;                        // a switch (V0)
@@ -78,6 +79,7 @@ float distances[NUM_SWEEP_STEPS];           // Current autonomous scan readings
 float prevDistances[NUM_SWEEP_STEPS];       // Previous scan readings for stall comparison
 bool hasPrevScan = false;                   // Tracks whether prevDistances holds valid data
 bool isTrapped = false;                     // Latches when max reverse attempts are exhausted
+unsigned long lastPingTime = 0;             // Timestamp (ms) of last forward ultrasonic trigger
 
 void setup() {
     // Initialise Blynk connection
@@ -293,8 +295,16 @@ void runAutonomousMode() {
         sweepServo.write(SERVO_CENTRE);
         hasPrevScan = false;
         isTrapped = false;
+        lastPingTime = millis() - PING_INTERVAL_MS;  // Allow an immediate initial ping
         wasAutoMode = true;
     }
+
+    // Non-blocking 60 ms cooldown between forward pings to prevent residual ghost echoes
+    unsigned long now = millis();
+    if (now - lastPingTime < PING_INTERVAL_MS) {
+        return;
+    }
+    lastPingTime = now;
 
     float frontDistance = getDistanceCM();
 

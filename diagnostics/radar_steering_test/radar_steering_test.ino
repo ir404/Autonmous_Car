@@ -49,6 +49,7 @@ const int NUM_SWEEP_STEPS        = ((SWEEP_MAX_ANGLE - SWEEP_MIN_ANGLE) / SWEEP_
 float distances[NUM_SWEEP_STEPS];           // Current scan readings
 float prevDistances[NUM_SWEEP_STEPS];       // Previous scan readings for stall comparison
 bool hasPrevScan = false;                   // Tracks whether prevDistances holds valid data
+bool isTrapped = false;                     // Latches when max reverse attempts are exhausted
 
 // Halt drive motors
 void turnOffMotor() {
@@ -174,6 +175,7 @@ bool scanAndSteer() {
             if (reverseAttempts >= MAX_REVERSE_ATTEMPTS) {
                 Serial.println("--> Trapped after max reverse attempts. Remaining stopped.");
                 steeringServo.write(SERVO_CENTRE);
+                isTrapped = true;
                 break;
             }
 
@@ -243,22 +245,31 @@ void loop() {
     if (frontDistance > 0 && frontDistance <= MIN_SAFE_DISTANCE) {
         // 1. Stop immediately upon detecting an obstacle within 20 cm
         turnOffMotor();
-        Serial.print("Obstacle at ");
-        Serial.print(frontDistance, 1);
-        Serial.println(" cm -> Halting to scan.");
 
-        // 2. Sweep arc, check stall memory, steer, and re-centre sensor
-        bool clearPathAvailable = scanAndSteer();
+        if (!isTrapped) {
+            Serial.print("Obstacle at ");
+            Serial.print(frontDistance, 1);
+            Serial.println(" cm -> Halting to scan.");
 
-        // 3. Resume driving if a path was selected
-        if (clearPathAvailable) {
-            goFwd();
-            delay(350);                     // Brief turn pulse so front sensor clears the obstacle
+            // 2. Sweep arc, check stall memory, steer, and re-centre sensor
+            bool clearPathAvailable = scanAndSteer();
+
+            // 3. Resume driving if a path was selected, then straighten wheels
+            if (clearPathAvailable) {
+                goFwd();
+                delay(350);                 // Brief turn pulse so front sensor clears the obstacle
+                steeringServo.write(SERVO_CENTRE);
+            }
         }
     } 
     else {
-        // Path ahead is clear; clear old obstacle memory and drive forward
+        // Path ahead is clear; clear trapped/obstacle state, straighten wheels, and drive forward
+        if (isTrapped) {
+            Serial.println("Path cleared -> Resuming autonomous drive.");
+            isTrapped = false;
+        }
         hasPrevScan = false;
+        steeringServo.write(SERVO_CENTRE);
         goFwd();
     }
 

@@ -3,7 +3,7 @@
 
   File: diagnostics/obstacle_stop_test.ino
   
-  Description: Drives the car forward until an object is detected within 20 cm, 
+  Description: Drives the car forward until an object is detected within 10 cm, 
                then automatically stops the motors. No Wi-Fi or Blynk required.
 */
 

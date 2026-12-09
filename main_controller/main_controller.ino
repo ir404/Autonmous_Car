@@ -10,9 +10,9 @@
  */
 
 // Credentials to connect to the BLYNK cloud server
-#define BLYNK_TEMPLATE_ID   ""
-#define BLYNK_TEMPLATE_NAME ""
-#define BLYNK_AUTH_TOKEN    ""
+#define BLYNK_TEMPLATE_ID "TMPL4LOpChh83"
+#define BLYNK_TEMPLATE_NAME "HAW AutonomousCar"
+#define BLYNK_AUTH_TOKEN "6Gq5eCD8BM6zNahA7Jq10M-CVumc6SdA"
 
 // Libraries
 #include <ESP32Servo.h>                     // version used: 3.0.5
@@ -59,8 +59,8 @@ const int SWEEP_STEP             = 10;      // Degrees between readings (60, 70,
 const int NUM_SWEEP_STEPS        = ((SWEEP_MAX_ANGLE - SWEEP_MIN_ANGLE) / SWEEP_STEP) + 1;
 
 // Wi-Fi Credentials (e.g. mobile hotspot)
-char ssid[] = "";               // hotspot name
-char pass[] = "";               // hotspot password
+char ssid[] = "IR - Pixel 8";       // hotspot name
+char pass[] = "abc123def456";       // hotspot password
 
 // Blynk datastreams (DS)
 int carOn_DS    = 0;                        // a switch (V0)
@@ -77,6 +77,7 @@ bool wasAutoMode = false;                   // Tracks mode transitions for clean
 float distances[NUM_SWEEP_STEPS];           // Current autonomous scan readings
 float prevDistances[NUM_SWEEP_STEPS];       // Previous scan readings for stall comparison
 bool hasPrevScan = false;                   // Tracks whether prevDistances holds valid data
+bool isTrapped = false;                     // Latches when max reverse attempts are exhausted
 
 void setup() {
     // Initialise Blynk connection
@@ -258,6 +259,7 @@ bool scanAndSteer() {
             if (reverseAttempts >= MAX_REVERSE_ATTEMPTS) {
                 currentAngle = SERVO_CENTRE;
                 steeringServo.write(currentAngle);
+                isTrapped = true;
                 break;
             }
 
@@ -290,6 +292,7 @@ void runAutonomousMode() {
         steeringServo.write(currentAngle);
         sweepServo.write(SERVO_CENTRE);
         hasPrevScan = false;
+        isTrapped = false;
         wasAutoMode = true;
     }
 
@@ -298,15 +301,27 @@ void runAutonomousMode() {
     if (frontDistance > 0 && frontDistance <= MIN_SAFE_DISTANCE) {
         turnOffMotor();
 
+        if (isTrapped) {
+            return;                         // Remain stationary until path clears or mode resets
+        }
+
         bool clearPathAvailable = scanAndSteer();
 
         if (clearPathAvailable) {
             goFwd(AUTO_MOTOR_SPEED);
-            waitWithBlynk(TURN_PULSE_MS);
+            if (waitWithBlynk(TURN_PULSE_MS)) {
+                currentAngle = SERVO_CENTRE;
+                steeringServo.write(currentAngle);
+            }
         }
     } 
     else {
         hasPrevScan = false;
+        isTrapped = false;
+        if (currentAngle != SERVO_CENTRE) {
+            currentAngle = SERVO_CENTRE;
+            steeringServo.write(currentAngle);
+        }
         goFwd(AUTO_MOTOR_SPEED);
     }
 }
@@ -317,6 +332,7 @@ void runManualMode() {
     if (wasAutoMode) {
         sweepServo.write(SERVO_CENTRE);
         hasPrevScan = false;
+        isTrapped = false;
         wasAutoMode = false;
     }
 
@@ -365,6 +381,7 @@ void loop() {
         steeringServo.write(SERVO_CENTRE);
         sweepServo.write(SERVO_CENTRE);
         hasPrevScan = false;
+        isTrapped = false;
         wasAutoMode = false;
     } 
     else {                                  // Car is turned on

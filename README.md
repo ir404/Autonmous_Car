@@ -30,9 +30,9 @@ We have assembled the 3D-printed chassis, wired the core drivetrain and sensor s
 -   `diagnostics/` - A suite of standalone test sketches used to isolate and verify individual components (steering smoothing, ultrasonic polling, auto-braking, stop-and-scan radar sweeps).
 -   [`AUTONOMOUS_MODE.md`](AUTONOMOUS_MODE.md) - Technical breakdown of the stop-and-scan pipeline, scan-memory stall detection, counter-steered reverse recovery, and tuning constants.
 -   [`BLYNK_SETUP.md`](BLYNK_SETUP.md) - Specification of Blynk Cloud template settings, virtual pin datastreams (`V0–V6`), and joystick deadzone mappings.
--   [`TIMELINE.md`](TIMELINE.md) - A detailed, session-by-session development log tracking milestones and hardware learnings.
+-   [`DEV_TIMELINE.md`](DEV_TIMELINE.md) - A detailed, session-by-session development log tracking milestones and hardware learnings.
 
 ## Future Milestones (Planned)
--   Train an AI model for sign recognition to aid with autonmous driving.
+-   Train an AI model for sign recognition to aid with autonomous driving.
 -   Add a camera module for AI-based environment perception and vision-guided navigation.
 -   Stream live distance telemetry and autonomous state feedback to the Blynk dashboard.

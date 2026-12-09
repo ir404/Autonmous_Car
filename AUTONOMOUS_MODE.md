@@ -55,7 +55,7 @@ Because a full sensor sweep and reverse recovery take several hundred millisecon
 ## 4. Navigation Control Pipeline
 
 ### Step 1: Mode Initialisation
-When switching into autonomous mode (`!wasAutoMode`), `runAutonomousMode()` centres both servos to `90°`, clears any leftover scan history (`hasPrevScan = false`), and sets `wasAutoMode = true` so the vehicle always begins scanning from a known neutral alignment.
+When switching into autonomous mode (`!wasAutoMode`), `runAutonomousMode()` centres both servos to `90°`, clears any leftover scan history and trapped state (`hasPrevScan = false`, `isTrapped = false`), and sets `wasAutoMode = true` so the vehicle always begins scanning from a known neutral alignment.
 
 ### Step 2: Forward Cruise & Straight-Ahead Polling
 While the path ahead is clear (`frontDistance > 20.0 cm`):
@@ -81,13 +81,13 @@ Because the vehicle uses front-wheel steering rather than on-the-spot tank rotat
 When any reverse condition triggers, `counterSteerReverse(closestSweepAngle)` executes:
 1. **Counter-Steering:** Maps `closestSweepAngle` to steer the front wheels **towards** the side of the closest obstacle. Reversing with wheels turned toward the wall swings the front nose away from the obstruction rather than backing straight along the collision trajectory.
 2. **Timed Reverse Pulse:** Drives backward at `AUTO_MOTOR_SPEED` (`140`) for `REVERSE_DURATION_MS` (`750 ms`), halts, clears `hasPrevScan`, and loops back to perform a fresh radar sweep.
-3. **Dead-End Safety Cap:** If the vehicle remains trapped after `MAX_REVERSE_ATTEMPTS` (`3` consecutive reverses), it centres the steering and remains stationary to protect the motors and battery.
+3. **Dead-End Safety Cap:** If the vehicle remains trapped after `MAX_REVERSE_ATTEMPTS` (`3` consecutive reverses), it centres the steering, latches `isTrapped = true`, and remains stationary across subsequent loop cycles to protect the motors and battery—resuming only once the forward path clears (`> 20.0 cm`) or the user toggles `V0`/`V6` off.
 
 ### Step 6: Steering & Turn Clearance Pulse
 Once a valid, non-stalled path is identified:
 1. **Save Scan History:** `saveScanHistory()` copies the current 7 readings into `prevDistances[]` for stall verification on the next cycle.
 2. **Map Sweep to Steering:** `bestSweepAngle` (`60°–120°`) is inversely mapped to `steeringServo` (`120°–60°`) so a clear gap on the left (`120°` sweep) steers the front wheels left (`60°` steer), and vice versa.
-3. **Re-Centre & Clear:** The sweep servo returns to `90°`, and the car drives forward for `TURN_PULSE_MS` (`350 ms`) to pivot the chassis away from the obstacle before resuming normal forward polling.
+3. **Re-Centre & Clear:** The sweep servo returns to `90°`, and the car drives forward for `TURN_PULSE_MS` (`350 ms`) to pivot the chassis away from the obstacle. Once the turn pulse completes, `steeringServo` straightens back to `90°` (`SERVO_CENTRE`) before resuming normal forward polling.
 
 ---
 

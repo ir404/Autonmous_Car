@@ -88,7 +88,7 @@ When any reverse condition triggers, `counterSteerReverse(closestSweepAngle)` ex
 Once a valid, non-stalled path is identified:
 1. **Save Scan History:** `saveScanHistory()` copies the current 7 readings into `prevDistances[]` for stall verification on the next cycle.
 2. **Map Sweep to Steering:** `bestSweepAngle` (`60°–120°`) is inversely mapped to `steeringServo` (`120°–60°`) so a clear gap on the left (`120°` sweep) steers the front wheels left (`60°` steer), and vice versa.
-3. **Re-Centre & Clear:** The sweep servo returns to `90°`, and the car drives forward for `TURN_PULSE_MS` (`350 ms`) to pivot the chassis away from the obstacle. Once the turn pulse completes, `steeringServo` straightens back to `90°` (`SERVO_CENTRE`) before resuming normal forward polling.
+3. **Re-Centre & Guarded Turn Pulse:** The sweep servo returns to `90°`, and `turnWithSafetyCheck(TURN_PULSE_MS)` drives forward for up to `350 ms` to pivot the chassis away from the obstacle while continuing to poll `Blynk.run()` every `5 ms` and `getDistanceCM()` every `60 ms`. If a forward reading drops below `MIN_CORNER_CLEARANCE` (`6.0 cm`) mid-turn, the motors halt immediately to prevent a collision. Once the pulse finishes or halts, `steeringServo` straightens back to `90°` (`SERVO_CENTRE`) before resuming normal forward polling.
 
 ---
 

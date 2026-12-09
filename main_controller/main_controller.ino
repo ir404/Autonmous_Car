@@ -286,6 +286,34 @@ bool scanAndSteer() {
     return pathFound;
 }
 
+// Pivot forward along the chosen steering angle for up to durationMs while monitoring
+// Blynk overrides (every 5 ms) and front clearance (every 60 ms) - stops early if < 6 cm.
+// Returns false if aborted by user override, true otherwise.
+bool turnWithSafetyCheck(unsigned long durationMs) {
+    goFwd(AUTO_MOTOR_SPEED);
+    unsigned long start = millis();
+
+    while (millis() - start < durationMs) {
+        Blynk.run();
+        if (carOn_DS == 0 || autoMode_DS == 0) {
+            turnOffMotor();
+            return false;                   // Abort immediately if switched off or to manual
+        }
+
+        unsigned long now = millis();
+        if (now - lastPingTime >= PING_INTERVAL_MS) {
+            lastPingTime = now;
+            float dist = getDistanceCM();
+            if (dist > 0 && dist < MIN_CORNER_CLEARANCE) {
+                turnOffMotor();
+                return true;                // Stop early before colliding; next cycle will rescan
+            }
+        }
+        delay(5);
+    }
+    return true;
+}
+
 // Execute autonomous stop-and-scan navigation
 void runAutonomousMode() {
     // Centre servos cleanly when first switching into auto mode
@@ -317,12 +345,10 @@ void runAutonomousMode() {
 
         bool clearPathAvailable = scanAndSteer();
 
-        if (clearPathAvailable) {
-            goFwd(AUTO_MOTOR_SPEED);
-            if (waitWithBlynk(TURN_PULSE_MS)) {
-                currentAngle = SERVO_CENTRE;
-                steeringServo.write(currentAngle);
-            }
+        // Pivot forward into the chosen gap with mid-turn collision checks, then straighten wheels
+        if (clearPathAvailable && turnWithSafetyCheck(TURN_PULSE_MS)) {
+            currentAngle = SERVO_CENTRE;
+            steeringServo.write(currentAngle);
         }
     } 
     else {

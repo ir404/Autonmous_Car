@@ -215,6 +215,27 @@ bool scanAndSteer() {
     return pathFound;
 }
 
+// Pivot forward along the chosen steering angle for up to durationMs while checking
+// front clearance every 60 ms; halts early if an obstacle comes within 6 cm.
+void turnWithSafetyCheck(unsigned long durationMs) {
+    goFwd();
+    unsigned long start = millis();
+
+    while (millis() - start < durationMs) {
+        unsigned long now = millis();
+        if (now - lastPingTime >= PING_INTERVAL_MS) {
+            lastPingTime = now;
+            float dist = getDistanceCM();
+            if (dist > 0 && dist < MIN_CORNER_CLEARANCE) {
+                turnOffMotor();
+                Serial.println("--> Emergency stop during turn pulse (< 6 cm).");
+                return;
+            }
+        }
+        delay(5);
+    }
+}
+
 void setup() {
     Serial.begin(115200);
     delay(1000);
@@ -264,10 +285,9 @@ void loop() {
             // 2. Sweep arc, check stall memory, steer, and re-centre sensor
             bool clearPathAvailable = scanAndSteer();
 
-            // 3. Resume driving if a path was selected, then straighten wheels
+            // 3. Pivot forward into the chosen gap with mid-turn collision checks, then straighten wheels
             if (clearPathAvailable) {
-                goFwd();
-                delay(350);                 // Brief turn pulse so front sensor clears the obstacle
+                turnWithSafetyCheck(350);
                 steeringServo.write(SERVO_CENTRE);
             }
         }
